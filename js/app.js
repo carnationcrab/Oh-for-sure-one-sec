@@ -125,6 +125,7 @@
     check: '<path d="m4.5 10.5 3.5 3.5 7.5-8"/>',
     retry: '<path d="M16 10a6 6 0 1 1-1.8-4.3M16.2 3v3h-3"/>',
     edit: '<path d="M12.5 4.5l3 3L8 15H5v-3z"/>',
+    download: '<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>',
     "thumb-up": '<path d="M6.5 9v7.5H4a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM6.5 9l3-5.5a1.8 1.8 0 0 1 2.3 2L11 9h4.3a1.5 1.5 0 0 1 1.5 1.8l-1 4.5a1.5 1.5 0 0 1-1.5 1.2H6.5"/>',
   };
   ICON_PATHS["thumb-down"] = `<g transform="matrix(1 0 0 -1 0 20)">${ICON_PATHS["thumb-up"]}</g>`;
@@ -158,9 +159,6 @@
     const g = D.greetings;
     $("greeting-text").textContent =
       h >= 5 && h < 12 ? g.morning : h >= 12 && h < 17 ? g.afternoon : h >= 17 && h < 22 ? g.evening : g.night;
-
-    const fav = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90" fill="#d97757">${window.Markdown.escape(D.brand.mark)}</text></svg>`;
-    $("favicon").href = "data:image/svg+xml," + encodeURIComponent(fav);
   }
 
   /* ───────────── shared chrome ───────────── */
@@ -243,21 +241,87 @@
     b.type = "button";
     b.className = "action-btn";
     b.setAttribute("aria-label", label);
-    b.title = label;
+    b.dataset.tip = label;
     b.innerHTML = icon(name, 16);
     b.addEventListener("click", () => onClick(b));
     return b;
   }
 
+  /** Briefly swap a button to a check mark with a confirmation tooltip. */
+  function flashDone(b, name, label, doneLabel) {
+    // Only one confirmation at a time, so tooltips never overlap.
+    b.parentElement.querySelectorAll(".confirmed").forEach((other) => other !== b && other._restore());
+    clearTimeout(b._timer);
+    b.innerHTML = icon("check", 16);
+    b.dataset.tip = doneLabel;
+    b.classList.add("confirmed");
+    b._restore = () => {
+      clearTimeout(b._timer);
+      b.innerHTML = icon(name, 16);
+      b.dataset.tip = label;
+      b.classList.remove("confirmed");
+    };
+    b._timer = setTimeout(b._restore, 1600);
+  }
+
+  /** Plain text copy (used for the user's own message). */
   function copyAction(getText) {
     return actionButton("copy", D.ui.copy, async (b) => {
-      if (!(await copyText(getText()))) return;
-      b.innerHTML = icon("check", 16);
-      b.title = D.ui.copied;
-      setTimeout(() => {
-        b.innerHTML = icon("copy", 16);
-        b.title = D.ui.copy;
-      }, 1500);
+      if (await copyText(getText())) flashDone(b, "copy", D.ui.copy, D.ui.copied);
+    });
+  }
+
+  /**
+   * Copy a whole Claude response: rich HTML for docs/chat apps, plus the raw
+   * Markdown as plain text for editors and terminals.
+   */
+  async function copyResponse(markdown) {
+    try {
+      const html = window.Markdown.render(markdown);
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([markdown], { type: "text/plain" }),
+          "text/html": new Blob([html], { type: "text/html" }),
+        }),
+      ]);
+      return true;
+    } catch {
+      return copyText(markdown);
+    }
+  }
+
+  function copyResponseAction(getMarkdown) {
+    return actionButton("copy", D.ui.copyResponse, async (b) => {
+      if (await copyResponse(getMarkdown())) flashDone(b, "copy", D.ui.copyResponse, D.ui.copied);
+    });
+  }
+
+  function slugify(text) {
+    const slug = text
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, T.fileNameMaxChars)
+      .replace(/-+$/, "");
+    return slug || D.download.fallbackSlug;
+  }
+
+  /** Download the chat as a Markdown document. */
+  function downloadAction(getChat) {
+    return actionButton("download", D.ui.download, (b) => {
+      const { q, a } = getChat();
+      const doc = fmt(D.download.template, { question: q.trim(), answer: a.trim() });
+      const url = URL.createObjectURL(new Blob([doc], { type: "text/markdown;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fmt(D.download.fileName, { slug: slugify(q) });
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      flashDone(b, "download", D.ui.download, D.ui.downloaded);
     });
   }
 
@@ -410,7 +474,11 @@
         const msg = addAssistantMessage();
         finishThinking(msg, state.t, sampleWords(Math.max(1, Math.round((state.t * 1000) / T.wordSwap))));
         msg.answer.innerHTML = window.Markdown.render(state.a);
-        msg.actions.append(copyAction(() => state.a), actionButton("edit", D.ui.edit, () => edit("a")));
+        msg.actions.append(
+          copyResponseAction(() => state.a),
+          downloadAction(() => state),
+          actionButton("edit", D.ui.edit, () => edit("a"))
+        );
       }
       setEmpty(!showQ && !showA);
       ui.loadError.hidden = true;
@@ -687,7 +755,8 @@
 
       msg.row.classList.remove("is-busy");
       msg.actions.append(
-        copyAction(() => data.a),
+        copyResponseAction(() => data.a),
+        downloadAction(() => data),
         toggleAction("thumb-up", D.ui.goodResponse),
         toggleAction("thumb-down", D.ui.badResponse),
         actionButton("retry", D.ui.retry, () => run())

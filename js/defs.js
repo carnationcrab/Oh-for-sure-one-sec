@@ -10,7 +10,12 @@ window.DEFS = {
   meta: {
     title: "Let Me Claude That For You",
     chatTitle: "{title} · Let Me Claude That For You",
-    description: "Let me Claude that for you.",
+    description: "Here, let me ask Claude that for you.",
+    /* Used by scripts/build.js for link previews (Slack, Teams, iMessage…). */
+    siteUrl: "https://carnationcrab.github.io/Oh-for-sure-one-sec/",
+    image: "og-image.png",
+    imageAlt: "Let Me Claude That For You",
+    themeColor: "#faf9f5",
   },
 
   brand: {
@@ -43,7 +48,10 @@ window.DEFS = {
     tools: "Tools",
     send: "Send message",
     copy: "Copy",
+    copyResponse: "Copy response",
     copied: "Copied",
+    download: "Download as Markdown",
+    downloaded: "Downloaded",
     retry: "Retry",
     edit: "Edit",
     goodResponse: "Good response",
@@ -66,6 +74,13 @@ window.DEFS = {
     copied: "Link copied",
     open: "Open",
     close: "Close",
+  },
+
+  /* The Markdown file you get from the download button. */
+  download: {
+    template: "# {question}\n\n{answer}\n",
+    fileName: "{slug}.md",
+    fallbackSlug: "claude-response",
   },
 
   play: {
@@ -184,5 +199,6 @@ window.DEFS = {
     chunkDelayMin: 30,
     chunkDelayMax: 140,
     titleMaxChars: 40,
+    fileNameMaxChars: 60,
   },
 };

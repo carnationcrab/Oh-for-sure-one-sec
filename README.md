@@ -26,6 +26,21 @@ python3 -m http.server 8000
 
 Press **Esc** during playback to jump to the end. After playback, typing a reply starts a new chat with that as the question.
 
+When a reply finishes, the buttons under it let you **copy the whole response**, formatted for Docs, Slack or email, or as plain Markdown in a text editor. You can also **download it as a Markdown file** with the question as its heading.
+
+## Link previews
+
+Chat apps read a page's raw HTML without running its JavaScript, so the page title, description and preview image are written into `index.html` by a small script. Every shared link opens the same page, so they all get the same preview card, including links made before the preview tags existed.
+
+After changing `meta` or `brand` in `js/defs.js`, run:
+
+```sh
+node scripts/build.js           # rewrites the preview tags, favicon.svg and og-image.png
+node scripts/build.js --check   # fails if index.html or favicon.svg are out of date
+```
+
+The image is rendered with Playwright when it's installed; otherwise the existing `og-image.png` is kept.
+
 ## Changing the words
 
 All user-facing text lives in **`js/defs.js`**: interface labels, placeholders, greetings, the share dialog, the whimsical thinking words, the spinner glyphs, and the example chats listed under Recents. The animation timings are there too. `index.html` and `js/app.js` contain no copy; elements are filled in through `data-def="path.to.text"` attributes.
@@ -35,11 +50,12 @@ To add more thinking words, append them to `thinkingWords`.
 ## Files
 
 ```
-index.html        page shell (no copy)
+index.html        page shell (no copy; preview tags are generated)
 css/styles.css    styles (light and dark)
 js/defs.js        every string and timing
 js/markdown.js    small, HTML-escaping Markdown renderer
 js/app.js         link encoding, composing a chat, and the playback animation
+scripts/build.js  writes link-preview tags, favicon.svg and og-image.png from defs.js
 ```
 
 ---
