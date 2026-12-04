@@ -2,127 +2,122 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title></title>
   <meta name="description" content="">
   <link rel="icon" id="favicon">
   <link rel="stylesheet" href="css/styles.css">
-  <!-- All copy lives in js/defs.js; elements below are filled in via data-def attributes. -->
+  <!-- All copy lives in js/defs.js; elements are filled in via data-def attributes. -->
   <script src="js/defs.js" defer></script>
   <script src="js/markdown.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./" data-role="brand-link">
-      <span class="brand-mark" aria-hidden="true" data-def="brand.mark"></span>
-      <span class="brand-name" data-role="brand-name"></span>
-    </a>
-  </header>
+  <div class="app is-empty" id="app">
 
-  <main>
-    <!-- ───────────── Create view ───────────── -->
-    <section id="create-view" class="view" hidden>
-      <p class="tagline" data-def="brand.tagline"></p>
-
-      <form id="create-form" class="card create-card" novalidate>
-        <h1 data-def="create.heading"></h1>
-        <p class="muted" data-def="create.intro"></p>
-
-        <label class="field">
-          <span class="field-label" data-def="create.questionLabel"></span>
-          <input id="q-input" type="text" autocomplete="off" data-def-placeholder="create.questionPlaceholder">
-        </label>
-
-        <label class="field">
-          <span class="field-label" data-def="create.answerLabel"></span>
-          <textarea id="a-input" rows="7" data-def-placeholder="create.answerPlaceholder"></textarea>
-          <span class="field-hint" data-def="create.answerHint" data-def-markdown></span>
-        </label>
-
-        <label class="field field-inline">
-          <span class="field-label" data-def="create.thinkLabel"></span>
-          <input id="t-input" type="range" step="1">
-          <output id="t-output"></output>
-        </label>
-
-        <p id="create-error" class="error" role="alert" hidden></p>
-
-        <div class="actions">
-          <button type="button" id="example-btn" class="btn btn-ghost" data-def="create.exampleButton"></button>
-          <button type="submit" class="btn btn-primary" data-def="create.generateButton"></button>
-        </div>
-
-        <div id="result" class="result" hidden>
-          <label class="field">
-            <span class="field-label" data-def="create.resultLabel"></span>
-            <div class="link-row">
-              <input id="link-output" type="text" readonly>
-              <button type="button" id="copy-btn" class="btn btn-primary" data-def="create.copyButton"></button>
-              <a id="preview-btn" class="btn btn-ghost" target="_blank" rel="noopener" data-def="create.previewButton"></a>
-            </div>
-          </label>
-          <p id="length-warning" class="warning" hidden></p>
-        </div>
-      </form>
-    </section>
-
-    <!-- ───────────── Play view ───────────── -->
-    <section id="play-view" class="view" hidden>
-      <div class="step-banner" aria-live="polite">
-        <span id="step-text"></span>
+    <!-- ───────────── Sidebar ───────────── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <button type="button" class="icon-btn" id="sidebar-toggle" data-def-aria-label="ui.toggleSidebar" data-icon="sidebar"></button>
+        <a class="wordmark" href="./">
+          <span class="wordmark-mark" aria-hidden="true" data-def="brand.mark"></span>
+          <span class="wordmark-text" data-def="brand.name"></span>
+        </a>
       </div>
 
-      <div class="chat" id="chat">
-        <h2 class="greeting" id="greeting">
-          <span class="greeting-mark" aria-hidden="true" data-def="brand.mark"></span>
-          <span data-def="play.greeting"></span>
-        </h2>
-        <div class="conversation" id="conversation"></div>
+      <nav class="sidebar-nav">
+        <a class="nav-item nav-new" href="./">
+          <span class="nav-icon new-icon" data-icon="plus"></span>
+          <span class="nav-label" data-def="ui.newChat"></span>
+        </a>
+        <a class="nav-item" href="./">
+          <span class="nav-icon" data-icon="chat"></span>
+          <span class="nav-label" data-def="ui.chats"></span>
+        </a>
+        <a class="nav-item" href="./">
+          <span class="nav-icon" data-icon="folder"></span>
+          <span class="nav-label" data-def="ui.projects"></span>
+        </a>
+      </nav>
 
-        <div class="composer" id="composer">
-          <div id="fake-input" class="fake-input is-empty" data-def-placeholder="play.inputPlaceholder"><span class="typed" id="typed"></span><span class="caret" aria-hidden="true"></span></div>
+      <div class="recents">
+        <div class="recents-label" data-def="ui.recents"></div>
+        <ul class="recents-list" id="recents-list"></ul>
+      </div>
+
+      <div class="sidebar-user">
+        <span class="user-avatar" id="user-initial"></span>
+        <span class="user-meta">
+          <span class="user-name" data-def="user.name"></span>
+          <span class="user-plan" data-def="user.plan"></span>
+        </span>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <!-- ───────────── Main ───────────── -->
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn mobile-only" id="sidebar-open" data-def-aria-label="ui.toggleSidebar" data-icon="sidebar"></button>
+        <div class="chat-title" id="chat-title"></div>
+        <button type="button" class="share-btn" id="share-btn" hidden>
+          <span data-icon="share"></span><span data-def="ui.share"></span>
+        </button>
+      </header>
+
+      <div class="thread" id="thread">
+        <div class="thread-inner">
+          <h1 class="greeting" id="greeting">
+            <span class="greeting-mark" aria-hidden="true" data-def="brand.mark"></span>
+            <span id="greeting-text"></span>
+          </h1>
+          <div class="conversation" id="conversation"></div>
+          <p class="load-error" id="load-error" hidden data-def="messages.badLink"></p>
+        </div>
+      </div>
+
+      <div class="composer-wrap" id="composer-wrap">
+        <form class="composer" id="composer" autocomplete="off">
+          <textarea id="composer-input" class="composer-input" rows="1"></textarea>
+          <div id="fake-input" class="composer-input fake-input is-empty" hidden><span class="typed" id="typed"></span><span class="caret" aria-hidden="true"></span></div>
           <div class="composer-bar">
-            <span class="model-picker"><span data-def="play.modelPicker"></span> <span aria-hidden="true">⌄</span></span>
-            <button type="button" id="fake-send" class="send-btn" tabindex="-1" disabled data-def-aria-label="play.sendLabel">
-              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
+            <div class="composer-tools">
+              <span class="tool-btn" data-def-aria-label="ui.attach" data-icon="plus"></span>
+              <span class="tool-btn" data-def-aria-label="ui.tools" data-icon="sliders"></span>
+            </div>
+            <div class="composer-right">
+              <label class="model-picker think-picker" id="think-picker" hidden><select id="think-select"></select><span data-icon="chevron"></span></label>
+              <span class="model-picker" id="model-label"><span data-def="ui.modelName"></span><span data-icon="chevron"></span></span>
+              <button type="submit" id="send-btn" class="send-btn" disabled data-def-aria-label="ui.send" data-icon="arrow-up"></button>
+            </div>
           </div>
-        </div>
+        </form>
+        <p class="footnote" data-def="ui.footnote"></p>
       </div>
+    </div>
+  </div>
 
-      <div class="play-controls">
-        <button type="button" id="skip-btn" class="btn btn-ghost" data-def="play.skipButton"></button>
+  <!-- Share dialog -->
+  <dialog class="dialog" id="share-dialog">
+    <form method="dialog" class="dialog-inner">
+      <div class="dialog-head">
+        <h2 data-def="share.title"></h2>
+        <button class="icon-btn" value="close" data-def-aria-label="share.close" data-icon="x"></button>
       </div>
-
-      <div class="done" id="done" hidden>
-        <h2 data-def="play.doneHeading"></h2>
-        <p id="done-line" class="muted"></p>
-        <div class="actions">
-          <button type="button" id="replay-btn" class="btn btn-ghost" data-def="play.replayButton"></button>
-          <a href="./" class="btn btn-primary" data-def="play.makeOwnButton"></a>
-        </div>
+      <p class="dialog-body" data-def="share.body"></p>
+      <div class="link-row">
+        <input id="share-link" type="text" readonly>
       </div>
-
-      <!-- The fake mouse pointer -->
-      <div class="fake-cursor" id="fake-cursor" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2.5v17.2l4.6-4.3 3 6.6 3-1.4-3-6.4h6.2z" fill="#fff" stroke="#1f1e1d" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <div class="dialog-actions">
+        <a id="share-open" class="btn btn-ghost" target="_blank" rel="noopener" data-def="share.open"></a>
+        <button type="button" id="share-copy" class="btn btn-primary"><span data-icon="link"></span><span id="share-copy-label" data-def="share.copy"></span></button>
       </div>
-    </section>
+    </form>
+  </dialog>
 
-    <!-- ───────────── Broken-link view ───────────── -->
-    <section id="error-view" class="view" hidden>
-      <div class="card">
-        <p data-def="messages.badLink"></p>
-        <div class="actions">
-          <a href="./" class="btn btn-primary" data-def="messages.badLinkAction"></a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <p data-def="footer.disclaimer"></p>
-  </footer>
+  <!-- The fake mouse pointer -->
+  <div class="fake-cursor" id="fake-cursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2.5v17.2l4.6-4.3 3 6.6 3-1.4-3-6.4h6.2z" fill="#fff" stroke="#1f1e1d" stroke-width="1.5" stroke-linejoin="round"/></svg>
+  </div>
 </body>
 </html>
