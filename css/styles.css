@@ -347,6 +347,24 @@ svg.icon { display: block; flex: none; }
 .send-btn:disabled { opacity: 0.45; cursor: default; }
 .send-btn.pressed { transform: scale(0.92); background: var(--accent-strong); }
 
+.make-own {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 6px;
+  margin: 12px auto 0;
+  padding: 7px 14px 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  animation: rise 0.3s ease;
+}
+.make-own svg { width: 16px; height: 16px; color: var(--accent); stroke-width: 2; }
+.make-own:hover { border-color: var(--border-strong); background: var(--hover); }
 .footnote { margin: 8px 0 4px; text-align: center; font-size: 12px; color: var(--text-3); }
 
 /* ───────────── messages ───────────── */

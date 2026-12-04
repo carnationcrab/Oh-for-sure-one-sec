@@ -185,6 +185,7 @@
     shareCopy: $("share-copy"),
     shareCopyLabel: $("share-copy-label"),
     loadError: $("load-error"),
+    makeOwn: $("make-own"),
     cursor: $("fake-cursor"),
   };
 
@@ -711,6 +712,7 @@
       ui.convo.textContent = "";
       ui.fake.hidden = false;
       ui.input.hidden = true;
+      ui.makeOwn.hidden = true;
       ui.composer.classList.remove("focused");
       setEmpty(true);
       setTitle("");
@@ -762,6 +764,7 @@
         actionButton("retry", D.ui.retry, () => run())
       );
       enableReply();
+      ui.makeOwn.hidden = false;
       scrollToEnd();
     }
 
