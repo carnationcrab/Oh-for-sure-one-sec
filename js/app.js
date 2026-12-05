@@ -717,9 +717,16 @@
       scrollToEnd();
     }
 
-    /* after a chat: the composer goes away, leaving "Make your own" */
+    /* after a chat: the reply box shows, but it's disabled; "Make your own" appears */
     function endChat() {
-      ui.composerWrap.classList.add("is-hidden");
+      ui.fake.hidden = true;
+      ui.input.hidden = false;
+      ui.input.value = "";
+      ui.input.placeholder = D.ui.replyPlaceholder;
+      ui.input.disabled = true;
+      ui.send.disabled = true;
+      ui.composer.classList.add("is-disabled");
+      ui.composer.setAttribute("aria-disabled", "true");
       ui.makeOwn.hidden = false;
     }
 
@@ -743,8 +750,8 @@
       ui.fake.hidden = false;
       ui.input.hidden = true;
       ui.makeOwn.hidden = true;
-      ui.composerWrap.classList.remove("is-hidden");
-      ui.composer.classList.remove("focused");
+      ui.composer.classList.remove("focused", "is-disabled");
+      ui.composer.removeAttribute("aria-disabled");
       setTyped("");
     }
 

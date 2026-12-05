@@ -266,6 +266,8 @@ svg.icon { display: block; flex: none; }
   overflow-y: auto;
 }
 .composer-input::placeholder { color: var(--text-3); }
+.composer.is-disabled, .composer.is-disabled .composer-input { cursor: not-allowed; }
+.composer.is-disabled .composer-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
 
 .fake-input { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .fake-input.is-empty::before {

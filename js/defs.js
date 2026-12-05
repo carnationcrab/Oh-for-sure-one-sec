@@ -57,6 +57,7 @@ window.DEFS = {
     goodResponse: "Good response",
     badResponse: "Bad response",
     composerPlaceholder: "How can I help you today?",
+    replyPlaceholder: "Reply to Claude…",
     makeOwn: "Make your own",
     footnote: "Let Me Claude That For You is a parody and is not affiliated with Anthropic.",
   },
