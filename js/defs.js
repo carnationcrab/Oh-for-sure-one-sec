@@ -90,7 +90,7 @@ window.DEFS = {
     thoughtFor: "Thought for {seconds}s",
   },
 
-  /* Whimsical words cycled through while "thinking". One word each. Add as many as you like. */
+  /* Whimsical words cycled through while "thinking". One word each (splines get a pass). Add as many as you like. */
   thinkingWords: [
     "Pondering",
     "Noodling",
@@ -115,7 +115,7 @@ window.DEFS = {
     "Wrangling",
     "Herding",
     "Vibing",
-    "Reticulating",
+    "Reticulating splines",
     "Moseying",
     "Galumphing",
     "Flibbertigibbeting",
