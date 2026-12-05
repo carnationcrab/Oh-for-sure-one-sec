@@ -160,7 +160,7 @@ window.DEFS = {
     {
       title: "Tablespoons in a cup",
       q: "how many tablespoons in a cup",
-      a: "There are **16 tablespoons** in a US cup.\n\nThat's it. You could have asked me directly. I'm right here. I'm always right here.",
+      a: "There are **16 tablespoons** in a US cup.\n\nThat's it. You could have asked me directly. Shouldn't you have googled this instead?",
     },
     {
       title: "Capital of Australia",
