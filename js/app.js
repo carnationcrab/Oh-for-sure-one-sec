@@ -303,10 +303,10 @@
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, T.fileNameMaxChars)
-      .replace(/-+$/, "");
-    return slug || D.download.fallbackSlug;
+      .replace(/^-+|-+$/g, "");
+    // Trim to length at a word boundary rather than mid-word.
+    const short = slug.length > T.fileNameMaxChars ? slug.slice(0, T.fileNameMaxChars + 1).replace(/-[^-]*$/, "") : slug;
+    return short || slug.slice(0, T.fileNameMaxChars) || D.download.fallbackSlug;
   }
 
   /** Download the chat as a Markdown document. */
@@ -544,32 +544,79 @@
     ui.input.hidden = true;
     ui.fake.hidden = false;
     ui.fake.dataset.placeholder = D.ui.composerPlaceholder;
-    const chat = { title: truncate(data.q, T.titleMaxChars), q: data.q, a: data.a, t: data.t };
-    renderRecents(null);
+
+    /*
+     * The whole fake session lives on this one link. The shared chat plus the
+     * example chats in the sidebar are switched between in-page, so the shared
+     * chat is always one click away.
+     */
+    const chatFrom = (src, title) => ({
+      title: title || truncate(src.q, T.titleMaxChars),
+      q: src.q,
+      a: src.a,
+      t: clampThink(src.t || T.thinkingDefaultSeconds),
+    });
+    const main = chatFrom(data);
+    const examples = D.examples.map((ex) => chatFrom(ex, ex.title));
+    let active = main;
+    let mainListed = false; // appears in Recents once it's been "sent" (or you leave it)
+
+    function renderPlayRecents() {
+      ui.recents.textContent = "";
+      const items = mainListed ? [main, ...examples] : examples;
+      items.forEach((chat) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.className = "recent" + (chat === active && (chat !== main || mainListed) ? " active" : "");
+        a.textContent = chat.title;
+        a.href = chat === main ? location.href : playLink(chat); // still works in a new tab
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          app.classList.remove("sidebar-open");
+          if (chat !== active) openChat(chat);
+        });
+        li.appendChild(a);
+        ui.recents.appendChild(li);
+      });
+    }
 
     const nextWord = bag(D.thinkingWords);
 
-    // Esc skips: every pending sleep resolves at once and all later ones are instant.
+    /*
+     * Timing. Esc ("skip") makes every pending and future sleep instant.
+     * Switching chats cancels the running animation: its pending sleep rejects,
+     * so it stops before touching the page again.
+     */
+    const CANCELLED = Symbol("cancelled");
     let fast = false;
-    let runId = 0;
+    let token = { cancelled: false };
     const pending = new Set();
-    const sleep = (ms) =>
-      fast
-        ? Promise.resolve()
-        : new Promise((resolve) => {
-            const finish = () => {
-              clearTimeout(timer);
-              pending.delete(finish);
-              resolve();
-            };
-            const timer = setTimeout(finish, ms);
-            pending.add(finish);
-          });
+    function sleep(ms) {
+      const tok = token;
+      if (tok.cancelled) return Promise.reject(CANCELLED);
+      if (fast) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const entry = () => {
+          clearTimeout(timer);
+          pending.delete(entry);
+          if (tok.cancelled) reject(CANCELLED);
+          else resolve();
+        };
+        const timer = setTimeout(entry, ms);
+        pending.add(entry);
+      });
+    }
+    const flushPending = () => [...pending].forEach((done) => done());
     const skip = () => {
       if (fast) return;
       fast = true;
       ui.cursor.classList.add("instant");
-      [...pending].forEach((f) => f());
+      flushPending();
+    };
+    const cancelRun = () => {
+      token.cancelled = true;
+      flushPending();
+      token = { cancelled: false };
     };
     document.addEventListener("keydown", (e) => e.key === "Escape" && !ui.dialog.open && skip());
 
@@ -594,9 +641,12 @@
     async function click(target) {
       ui.cursor.classList.add("clicking");
       target.classList.add("pressed");
-      await sleep(T.clickHold);
-      ui.cursor.classList.remove("clicking");
-      target.classList.remove("pressed");
+      try {
+        await sleep(T.clickHold);
+      } finally {
+        ui.cursor.classList.remove("clicking");
+        target.classList.remove("pressed");
+      }
       await sleep(T.afterClick);
     }
 
@@ -646,8 +696,11 @@
         setInterval(swapWord, T.wordSwap),
         setInterval(tickMeta, 250),
       ];
-      await sleep(seconds * 1000);
-      timers.forEach(clearInterval);
+      try {
+        await sleep(seconds * 1000);
+      } finally {
+        timers.forEach(clearInterval);
+      }
       finishThinking(msg, seconds, used);
     }
 
@@ -676,7 +729,7 @@
       scrollToEnd();
     }
 
-    /* after the show: the composer becomes real, and sending starts your own chat */
+    /* after a chat: the composer becomes real, and sending starts your own chat */
     let replyReady = false;
     function enableReply() {
       ui.fake.hidden = true;
@@ -684,6 +737,7 @@
       ui.input.value = "";
       ui.input.placeholder = D.ui.replyPlaceholder;
       ui.send.disabled = true;
+      ui.makeOwn.hidden = false;
       if (replyReady) return;
       replyReady = true;
       ui.input.addEventListener("input", () => {
@@ -703,9 +757,19 @@
       });
     }
 
-    async function run() {
-      const me = ++runId;
-      const alive = () => me === runId;
+    function finishActions(msg, chat) {
+      msg.row.classList.remove("is-busy");
+      msg.actions.append(
+        copyResponseAction(() => chat.a),
+        downloadAction(() => chat),
+        toggleAction("thumb-up", D.ui.goodResponse),
+        toggleAction("thumb-down", D.ui.badResponse),
+        actionButton("retry", D.ui.retry, () => play(chat))
+      );
+    }
+
+    /** Clear the stage back to an empty, untouched composer. */
+    function resetStage() {
       fast = false;
       cursorPos = null;
       ui.cursor.classList.remove("visible", "instant", "clicking");
@@ -714,61 +778,80 @@
       ui.input.hidden = true;
       ui.makeOwn.hidden = true;
       ui.composer.classList.remove("focused");
+      setTyped("");
+    }
+
+    /** Show a chat as already finished (switching to it from the sidebar). */
+    function showFinished(chat) {
+      resetStage();
+      setEmpty(false);
+      setTitle(chat.q);
+      addUserMessage(chat.q, [copyAction(() => chat.q)]);
+      const msg = addAssistantMessage();
+      finishThinking(msg, chat.t, sampleWords(Math.max(1, Math.round((chat.t * 1000) / T.wordSwap))));
+      msg.answer.innerHTML = window.Markdown.render(chat.a);
+      finishActions(msg, chat);
+      enableReply();
+      renderPlayRecents();
+      ui.thread.scrollTop = 0;
+    }
+
+    function openChat(chat) {
+      cancelRun();
+      mainListed = true; // once you've been to another chat, keep the shared one in reach
+      active = chat;
+      showFinished(chat);
+    }
+
+    /** Play a chat from scratch: cursor, typing, thinking, streaming. */
+    async function run(chat) {
+      active = chat;
+      resetStage();
       setEmpty(true);
       setTitle("");
-      renderRecents(null);
-      setTyped("");
+      renderPlayRecents();
       ui.thread.scrollTop = 0;
 
       await sleep(T.startDelay);
-      if (!alive()) return;
-
       await moveCursorTo(ui.fake, 0.12, 0.5);
       await click(ui.fake);
       ui.composer.classList.add("focused");
-      if (!alive()) return;
 
-      await typeOut(data.q);
+      await typeOut(chat.q);
       await sleep(T.afterTyping);
-      if (!alive()) return;
 
       await moveCursorTo(ui.send);
       await click(ui.send);
-      if (!alive()) return;
 
       ui.composer.classList.remove("focused");
       ui.cursor.classList.remove("visible");
       setTyped("");
       setEmpty(false);
-      addUserMessage(data.q, [copyAction(() => data.q)]);
-      setTitle(data.q);
-      renderRecents(null, chat);
+      addUserMessage(chat.q, [copyAction(() => chat.q)]);
+      setTitle(chat.q);
+      if (chat === main) mainListed = true;
+      renderPlayRecents();
       const msg = addAssistantMessage();
       msg.row.classList.add("is-busy");
       scrollToEnd();
       await sleep(T.afterSend);
-      if (!alive()) return;
 
-      await think(msg, data.t);
-      if (!alive()) return;
+      await think(msg, chat.t);
+      await streamAnswer(msg, chat.a);
 
-      await streamAnswer(msg, data.a);
-      if (!alive()) return;
-
-      msg.row.classList.remove("is-busy");
-      msg.actions.append(
-        copyResponseAction(() => data.a),
-        downloadAction(() => data),
-        toggleAction("thumb-up", D.ui.goodResponse),
-        toggleAction("thumb-down", D.ui.badResponse),
-        actionButton("retry", D.ui.retry, () => run())
-      );
+      finishActions(msg, chat);
       enableReply();
-      ui.makeOwn.hidden = false;
       scrollToEnd();
     }
 
-    run();
+    function play(chat) {
+      cancelRun();
+      run(chat).catch((e) => {
+        if (e !== CANCELLED) throw e;
+      });
+    }
+
+    play(main);
   }
 
   /* ───────────── boot ───────────── */
