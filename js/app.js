@@ -3,7 +3,6 @@
  *
  * Routes:
  *   ./                      → compose a chat (question, then Claude's reply), then share it
- *   ./#draft=<base64url>    → compose, with the question already filled in
  *   ./?c=<base64url json>   → play a shared chat  ({ q, a, t })
  *   ./?q=…&a=…[&t=…]        → play a shared chat  (plain, hand-written links)
  */
@@ -78,17 +77,6 @@
     return { q: data.q, a: data.a, t: clampThink(data.t) };
   }
 
-  function readDraft() {
-    const m = location.hash.match(/^#draft=(.+)$/);
-    if (!m) return null;
-    history.replaceState(null, "", baseUrl());
-    try {
-      const d = decodePayload(m[1]);
-      return typeof d.q === "string" && d.q.trim() ? { q: d.q.trim() } : null;
-    } catch {
-      return null;
-    }
-  }
 
   async function copyText(text) {
     try {
@@ -438,12 +426,12 @@
 
   /* ───────────── compose mode ───────────── */
 
-  function initCreate({ draft, error } = {}) {
+  function initCreate({ error } = {}) {
     const state = {
-      q: draft?.q || "",
-      a: draft?.a || "",
+      q: "",
+      a: "",
       t: T.thinkingDefaultSeconds,
-      editing: draft?.q ? "a" : "q",
+      editing: "q",
     };
 
     ui.thinkPicker.hidden = false;
@@ -729,32 +717,10 @@
       scrollToEnd();
     }
 
-    /* after a chat: the composer becomes real, and sending starts your own chat */
-    let replyReady = false;
-    function enableReply() {
-      ui.fake.hidden = true;
-      ui.input.hidden = false;
-      ui.input.value = "";
-      ui.input.placeholder = D.ui.replyPlaceholder;
-      ui.send.disabled = true;
+    /* after a chat: the composer goes away, leaving "Make your own" */
+    function endChat() {
+      ui.composerWrap.classList.add("is-hidden");
       ui.makeOwn.hidden = false;
-      if (replyReady) return;
-      replyReady = true;
-      ui.input.addEventListener("input", () => {
-        ui.send.disabled = !ui.input.value.trim();
-        autosize();
-      });
-      ui.input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
-          e.preventDefault();
-          ui.composer.requestSubmit();
-        }
-      });
-      ui.composer.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const text = ui.input.value.trim();
-        if (text) location.href = baseUrl() + "#draft=" + encodePayload({ q: text });
-      });
     }
 
     function finishActions(msg, chat) {
@@ -777,6 +743,7 @@
       ui.fake.hidden = false;
       ui.input.hidden = true;
       ui.makeOwn.hidden = true;
+      ui.composerWrap.classList.remove("is-hidden");
       ui.composer.classList.remove("focused");
       setTyped("");
     }
@@ -791,7 +758,7 @@
       finishThinking(msg, chat.t, sampleWords(Math.max(1, Math.round((chat.t * 1000) / T.wordSwap))));
       msg.answer.innerHTML = window.Markdown.render(chat.a);
       finishActions(msg, chat);
-      enableReply();
+      endChat();
       renderPlayRecents();
       ui.thread.scrollTop = 0;
     }
@@ -840,7 +807,7 @@
       await streamAnswer(msg, chat.a);
 
       finishActions(msg, chat);
-      enableReply();
+      endChat();
       scrollToEnd();
     }
 
@@ -868,5 +835,5 @@
     return;
   }
   if (data) initPlay(data);
-  else initCreate({ draft: readDraft() });
+  else initCreate();
 })();

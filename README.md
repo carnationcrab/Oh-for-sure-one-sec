@@ -24,7 +24,7 @@ python3 -m http.server 8000
 - `a` is the answer, which supports light Markdown (bold, italics, code, code blocks, lists, quotes, links).
 - `t` is how many seconds Claude pretends to think (optional; it's clamped to the range set in the defs).
 
-Press **Esc** during playback to jump to the end. After playback, typing a reply starts a new chat with that as the question.
+Press **Esc** during playback to jump to the end.
 
 When a reply finishes, the buttons under it let you **copy the whole response**, formatted for Docs, Slack or email, or as plain Markdown in a text editor. You can also **download it as a Markdown file** with the question as its heading.
 
